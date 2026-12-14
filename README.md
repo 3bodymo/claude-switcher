@@ -6,6 +6,7 @@
 
 <p align="center">
   <b>Several Claude accounts on one Mac, side by side.</b><br>
+  For the Claude Desktop app and the Claude Code CLI, not just the terminal.<br>
   When one account hits its limit, continue the same conversation on another.
 </p>
 
@@ -45,7 +46,7 @@ open dist/Beside.app
 
 ## What it does
 
-- **Every account stays signed in.** Each one gets its own Claude Desktop window, Code tab included, and its own `claude` in Terminal, iTerm or Ghostty.
+- **Desktop app and CLI.** Most account switchers only cover the `claude` command. Beside gives every account its own Claude Desktop window, Code tab included, and its own `claude` in Terminal, iTerm or Ghostty. All of them stay signed in at once.
 - **Continue on another account.** Pick a recent conversation and an account, then press Continue. The chat reopens there, and the next messages count against that account's limit.
 - **One setup for all accounts.** A new account links skills, settings, `CLAUDE.md` and plugins from your main one. It also gets a `claude-<name>` shell shortcut.
 - **Copies stay separate.** Continue copies the conversation file into the other account. Beside replaces a copy only when the other side has strictly more of the same chat. Deleting a chat in one window leaves the other copies alone.
