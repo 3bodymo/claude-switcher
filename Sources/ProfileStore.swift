@@ -285,10 +285,11 @@ final class ProfileStore: ObservableObject {
         let kind = terminal
         let pathEnv = self.pathEnv
         let configDir: String? = target.isDefault ? nil : target.configDir
+        let inDesktop = !continueInTerminal
         Task {
             let outcome: Outcome<Handoff> = await Task.detached {
                 do {
-                    return .success(try Sessions.handoff(session: session, to: target))
+                    return .success(try Sessions.handoff(session: session, to: target, inDesktop: inDesktop))
                 } catch {
                     return .failure(error.localizedDescription)
                 }

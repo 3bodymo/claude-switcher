@@ -127,6 +127,18 @@ enum Checks {
         handoff = try Sessions.handoff(session: session(from: b), to: a)
         check(handoff.keptTargetCopy && read(transcript(a)) == "one\ntwo\nfrom-a\n", "diverged copies keep A's messages and are reported")
 
+        // Same in Desktop while A's window still lists the chat: A's copy stays.
+        write(#"{"cliSessionId":"abc"}"#, card(a, "x"))
+        handoff = try Sessions.handoff(session: session(from: b), to: a, inDesktop: true)
+        check(handoff.keptTargetCopy && read(transcript(a)) == "one\ntwo\nfrom-a\n", "a listed chat keeps its own copy")
+
+        // The chat was deleted in A's window: B's copy wins, and A's old copy is set aside.
+        try manager.removeItem(at: card(a, "x"))
+        handoff = try Sessions.handoff(session: session(from: b), to: a, inDesktop: true)
+        check(!handoff.keptTargetCopy && read(transcript(a)) == "one\ntwo\nfrom-b\n", "a chat deleted in Desktop takes the newer copy")
+        check(read(transcript(a).appendingPathExtension("beside-deleted")) == "one\ntwo\nfrom-a\n", "the deleted chat's copy is kept aside")
+        write("one\ntwo\nfrom-a\n", transcript(a))
+
         // B's window has chat abc and A's window uses the same login and org: the first open of A imports it.
         write(#"{"cliSessionId":"abc","cwd":"/tmp/app"}"#, card(b, "1"))
         try manager.createDirectory(at: card(a, "1").deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -99,7 +99,7 @@ enum Sessions {
 
     /// Give the target account its own copy of the transcript. Desktop then opens it from a
     /// `claude://claude.ai/resume` link, and Terminal resumes it with `--resume`.
-    static func handoff(session: ClaudeSession, to target: Profile) throws -> Handoff {
+    static func handoff(session: ClaudeSession, to target: Profile, inDesktop: Bool = false) throws -> Handoff {
         let source = URL(fileURLWithPath: session.transcript)
         guard FileManager.default.fileExists(atPath: source.path) else {
             throw BesideError.launchFailed("That conversation file is no longer there.")
@@ -109,9 +109,17 @@ enum Sessions {
             .appendingPathComponent(session.slug, isDirectory: true)
             .appendingPathComponent(session.id + ".jsonl")
         let resolved = source.resolvingSymlinksInPath()
-        let keptTargetCopy = FileManager.default.fileExists(atPath: destination.path) && !isSymlink(destination)
+        var keptTargetCopy = FileManager.default.fileExists(atPath: destination.path) && !isSymlink(destination)
             && !extendsTranscript(resolved, older: destination)
             && !extendsTranscript(destination, older: resolved)
+        // Deleting a chat in Desktop removes its Code tab entry but leaves the transcript. That leftover copy
+        // would win over the newer one, so set it aside (not deleted) and take the source.
+        if keptTargetCopy && inDesktop && !hasDesktopEntry(session.id, in: target) {
+            let aside = destination.appendingPathExtension("beside-deleted")
+            try? FileManager.default.removeItem(at: aside)
+            try FileManager.default.moveItem(at: destination, to: aside)
+            keptTargetCopy = false
+        }
         let resumePath = try placeTranscript(resolved, at: destination).path
         return Handoff(resumePath: resumePath, workingDirectory: session.cwd, keptTargetCopy: keptTargetCopy)
     }
@@ -219,6 +227,15 @@ enum Sessions {
             }
         }
         return (imported, seen)
+    }
+
+    /// Whether any login and org in this account's Desktop window has a Code tab entry for the conversation.
+    static func hasDesktopEntry(_ id: String, in profile: Profile) -> Bool {
+        let root = URL(fileURLWithPath: profile.desktopDataDir, isDirectory: true)
+            .appendingPathComponent("claude-code-sessions", isDirectory: true)
+        return directories(in: root).contains { account in
+            directories(in: account).contains { org in cards(in: org).contains { $0.cliSessionId == id } }
+        }
     }
 
     private static func cards(in directory: URL) -> [(file: URL, cliSessionId: String, cwd: String)] {
