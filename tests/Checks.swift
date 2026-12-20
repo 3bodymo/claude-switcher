@@ -122,24 +122,33 @@ enum Checks {
         handoff = try Sessions.handoff(session: session(from: b), to: a)
         check(!handoff.keptTargetCopy && read(transcript(a)) == "one\ntwo\n", "round trip brings B's messages back")
 
-        // Both sides add messages: A keeps its own copy, and the handoff says so.
-        write("one\ntwo\nfrom-a\n", transcript(a))
+        // Both sides add replies: A keeps its own copy, and the handoff says so.
+        let fromA = "one\ntwo\n" + #"{"type":"assistant","text":"from-a"}"# + "\n"
+        let fromB = "one\ntwo\n" + #"{"type":"assistant","text":"from-b"}"# + "\n"
+        write(fromA, transcript(a))
         Thread.sleep(forTimeInterval: 0.05)
-        write("one\ntwo\nfrom-b\n", transcript(b))
+        write(fromB, transcript(b))
         handoff = try Sessions.handoff(session: session(from: b), to: a)
-        check(handoff.keptTargetCopy && read(transcript(a)) == "one\ntwo\nfrom-a\n", "diverged copies keep A's messages and are reported")
+        check(handoff.keptTargetCopy && read(transcript(a)) == fromA, "diverged copies keep A's messages and are reported")
 
         // Same in Desktop while A's window still lists the chat: A's copy stays.
         write(#"{"cliSessionId":"abc"}"#, card(a, "x"))
         handoff = try Sessions.handoff(session: session(from: b), to: a, inDesktop: true)
-        check(handoff.keptTargetCopy && read(transcript(a)) == "one\ntwo\nfrom-a\n", "a listed chat keeps its own copy")
+        check(handoff.keptTargetCopy && read(transcript(a)) == fromA, "a listed chat keeps its own copy")
 
         // The chat was deleted in A's window: B's copy wins, and A's old copy is set aside.
         try manager.removeItem(at: card(a, "x"))
         handoff = try Sessions.handoff(session: session(from: b), to: a, inDesktop: true)
-        check(!handoff.keptTargetCopy && read(transcript(a)) == "one\ntwo\nfrom-b\n", "a chat deleted in Desktop takes the newer copy")
-        check(read(transcript(a).appendingPathExtension("beside-deleted")) == "one\ntwo\nfrom-a\n", "the deleted chat's copy is kept aside")
-        write("one\ntwo\nfrom-a\n", transcript(a))
+        check(!handoff.keptTargetCopy && read(transcript(a)) == fromB, "a chat deleted in Desktop takes the newer copy")
+        check(read(transcript(a).appendingPathExtension("beside-deleted")) == fromA, "the deleted chat's copy is kept aside")
+
+        // A only got Desktop's setup lines and a prompt stopped before any reply: B's copy wins, even listed.
+        let stopped = "one\ntwo\n" + #"{"type":"custom-title"}"# + "\n" + #"{"type":"user","text":"continue"}"# + "\n"
+        write(stopped, transcript(a))
+        write(#"{"cliSessionId":"abc"}"#, card(a, "x"))
+        handoff = try Sessions.handoff(session: session(from: b), to: a, inDesktop: true)
+        check(!handoff.keptTargetCopy && read(transcript(a)) == fromB, "a copy with no replies of its own takes the newer copy")
+        try manager.removeItem(at: card(a, "x"))
 
         // B's window has chat abc and A's window uses the same login and org: the first open of A imports it.
         write(#"{"cliSessionId":"abc","cwd":"/tmp/app"}"#, card(b, "1"))

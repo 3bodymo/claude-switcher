@@ -112,9 +112,11 @@ enum Sessions {
         var keptTargetCopy = FileManager.default.fileExists(atPath: destination.path) && !isSymlink(destination)
             && !extendsTranscript(resolved, older: destination)
             && !extendsTranscript(destination, older: resolved)
-        // Deleting a chat in Desktop removes its Code tab entry but leaves the transcript. That leftover copy
-        // would win over the newer one, so set it aside (not deleted) and take the source.
-        if keptTargetCopy && inDesktop && !hasDesktopEntry(session.id, in: target) {
+        // Set the target's copy aside (not deleted) and take the source when nothing real happened there:
+        // Desktop adds its own setup lines on open, and a prompt stopped before any reply counts for nothing.
+        // Deleting a chat in Desktop removes its Code tab entry but leaves the transcript, so that copy goes too.
+        if keptTargetCopy && (!hasOwnReplies(destination, comparedTo: resolved)
+            || inDesktop && !hasDesktopEntry(session.id, in: target)) {
             let aside = destination.appendingPathExtension("beside-deleted")
             try? FileManager.default.removeItem(at: aside)
             try FileManager.default.moveItem(at: destination, to: aside)
@@ -158,6 +160,23 @@ enum Sessions {
         defer { try? handle.close() }
         guard let head = try? handle.read(upToCount: old.count) else { return old.isEmpty }
         return head == old
+    }
+
+    /// Whether `copy` has a reply from Claude past the bytes it shares with `other`. Unreadable files count as yes.
+    static func hasOwnReplies(_ copy: URL, comparedTo other: URL) -> Bool {
+        guard let mine = try? Data(contentsOf: copy), let theirs = try? Data(contentsOf: other) else { return true }
+        let limit = min(mine.count, theirs.count)
+        var shared = 0
+        mine.withUnsafeBytes { a in
+            theirs.withUnsafeBytes { b in
+                while shared < limit && a[shared] == b[shared] { shared += 1 }
+            }
+        }
+        let lineStart = mine[..<shared].lastIndex(of: UInt8(ascii: "\n")).map { $0 + 1 } ?? 0
+        return mine[lineStart...].split(separator: UInt8(ascii: "\n")).contains { line in
+            let object = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any]
+            return object?["type"] as? String == "assistant"
+        }
     }
 
     /// The org Terminal bills to: the one saved with the account's command-line sign-in.
