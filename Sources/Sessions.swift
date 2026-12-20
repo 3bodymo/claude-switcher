@@ -165,13 +165,7 @@ enum Sessions {
     /// Whether `copy` has a reply from Claude past the bytes it shares with `other`. Unreadable files count as yes.
     static func hasOwnReplies(_ copy: URL, comparedTo other: URL) -> Bool {
         guard let mine = try? Data(contentsOf: copy), let theirs = try? Data(contentsOf: other) else { return true }
-        let limit = min(mine.count, theirs.count)
-        var shared = 0
-        mine.withUnsafeBytes { a in
-            theirs.withUnsafeBytes { b in
-                while shared < limit && a[shared] == b[shared] { shared += 1 }
-            }
-        }
+        let shared = zip(mine, theirs).prefix { $0 == $1 }.count
         let lineStart = mine[..<shared].lastIndex(of: UInt8(ascii: "\n")).map { $0 + 1 } ?? 0
         return mine[lineStart...].split(separator: UInt8(ascii: "\n")).contains { line in
             let object = (try? JSONSerialization.jsonObject(with: Data(line))) as? [String: Any]
