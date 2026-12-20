@@ -212,6 +212,7 @@ enum Sessions {
         for account in directories(in: root) {
             for org in directories(in: account) {
                 let key = { (id: String) in "\(account.lastPathComponent)/\(org.lastPathComponent)/\(id)" }
+                linkForeignScratch(cardsIn: org, target: target)
                 var present = Set(cards(in: org).map(\.cliSessionId))
                 defer { seen.formUnion(present.map(key)) }
                 for other in others where !Rules.samePath(other.desktopDataDir, target.desktopDataDir) {
@@ -246,6 +247,42 @@ enum Sessions {
             }
         }
         return (imported, seen)
+    }
+
+    /// A no-folder chat continued from another window keeps that window's scratch folder, and Desktop lists a chat
+    /// without a folder only when its folder is inside the window's own scratch area. So link the folder in there
+    /// and point the entry at the link. The files stay where they are, shared by both windows.
+    static func linkForeignScratch(cardsIn org: URL, target: Profile) {
+        let manager = FileManager.default
+        let scratchRoot = URL(fileURLWithPath: target.desktopDataDir, isDirectory: true)
+            .appendingPathComponent("scratch-workspaces", isDirectory: true)
+        let own = scratchRoot.standardizedFileURL.path + "/"
+        let pattern = #"/scratch-workspaces/[^/]+/[^/]+/scratch-\d{4}-\d{2}-\d{2}-[0-9a-f]{6}$"#
+        for card in cards(in: org) {
+            guard let data = try? Data(contentsOf: card.file),
+                  var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let origin = json["originCwd"] as? String, !origin.hasPrefix(own),
+                  origin.range(of: pattern, options: .regularExpression) != nil,
+                  manager.fileExists(atPath: origin) else { continue }
+            let link = scratchRoot
+                .appendingPathComponent(org.deletingLastPathComponent().lastPathComponent, isDirectory: true)
+                .appendingPathComponent(org.lastPathComponent, isDirectory: true)
+                .appendingPathComponent(URL(fileURLWithPath: origin).lastPathComponent)
+            if let existing = try? manager.destinationOfSymbolicLink(atPath: link.path) {
+                guard existing == origin else { continue }
+            } else {
+                guard !manager.fileExists(atPath: link.path),
+                      (try? manager.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)) != nil,
+                      (try? manager.createSymbolicLink(atPath: link.path, withDestinationPath: origin)) != nil else { continue }
+            }
+            for key in ["cwd", "originCwd"] {
+                if let path = json[key] as? String, path == origin || path.hasPrefix(origin + "/") {
+                    json[key] = link.path + path.dropFirst(origin.count)
+                }
+            }
+            guard let updated = try? JSONSerialization.data(withJSONObject: json, options: [.withoutEscapingSlashes]) else { continue }
+            try? updated.write(to: card.file, options: .atomic)
+        }
     }
 
     /// Whether any login and org in this account's Desktop window has a Code tab entry for the conversation.

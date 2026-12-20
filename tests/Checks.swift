@@ -160,5 +160,17 @@ enum Checks {
         try manager.removeItem(at: card(a, "1"))
         result = Sessions.importSidebarCards(into: a, from: [b], known: result.known)
         check(result.imported == 0 && !manager.fileExists(atPath: card(a, "1").path), "a deleted chat does not come back")
+
+        // A no-folder chat continued from B's window: A links B's scratch folder into its own scratch area.
+        let foreign = URL(fileURLWithPath: b.desktopDataDir).appendingPathComponent("scratch-workspaces/acct/org/scratch-2026-12-07-587b11")
+        try manager.createDirectory(at: foreign, withIntermediateDirectories: true)
+        write(#"{"cliSessionId":"s","cwd":"\#(foreign.path)","originCwd":"\#(foreign.path)","title":"t"}"#, card(a, "s"))
+        Sessions.linkForeignScratch(cardsIn: card(a, "s").deletingLastPathComponent(), target: a)
+        let link = URL(fileURLWithPath: a.desktopDataDir).appendingPathComponent("scratch-workspaces/acct/org/scratch-2026-12-07-587b11").path
+        let fixed = (try? JSONSerialization.jsonObject(with: Data(contentsOf: card(a, "s")))) as? [String: Any]
+        check(fixed?["cwd"] as? String == link && fixed?["originCwd"] as? String == link && fixed?["title"] as? String == "t", "the entry points at A's own scratch area")
+        check((try? manager.destinationOfSymbolicLink(atPath: link)) == foreign.path, "the link leads to B's folder")
+        Sessions.linkForeignScratch(cardsIn: card(a, "s").deletingLastPathComponent(), target: a)
+        check((try? manager.destinationOfSymbolicLink(atPath: link)) == foreign.path, "a second pass changes nothing")
     }
 }
