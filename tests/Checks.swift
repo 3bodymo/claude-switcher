@@ -74,6 +74,8 @@ enum Checks {
         check(command.contains("cd '/Users/ada/it'\\''s a project'"), "command changes to the project folder")
         check(command.contains("export CLAUDE_CONFIG_DIR='/Users/ada/.claude-work'"), "command picks the account")
         check(command.contains("--resume '/Users/ada/.claude/projects/app/abc.jsonl'"), "command resumes the transcript")
+        let token = Rules.terminalCommand(binary: "/usr/local/bin/claude", configDir: "/Users/ada/.claude-work", subcommand: "setup-token")
+        check(token.hasSuffix("exec '/usr/local/bin/claude' setup-token") && token.contains("CLAUDE_CONFIG_DIR='/Users/ada/.claude-work'"), "cloud token runs setup-token on the account")
         let plain = Rules.terminalCommand(binary: "/usr/local/bin/claude", configDir: nil)
         check(plain.hasPrefix("unset CLAUDE_CONFIG_DIR") && !plain.contains("CLAUDE_CONFIG_DIR="), "Default clears the variable")
 

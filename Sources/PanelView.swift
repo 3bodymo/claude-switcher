@@ -619,6 +619,8 @@ private struct AccountRow: View {
                             Button("Quit \(profile.displayName) window") { store.quitDesktop(profile) }
                             Divider()
                         }
+                        Button("Get cloud token…") { store.cloudToken(for: profile) }
+                            .disabled(store.claudeBinary == nil)
                         Button("Copy launch command") { store.copyCommand(for: profile) }
                         Button("Reveal config folder") { store.reveal(profile) }
                         if !profile.isDefault {

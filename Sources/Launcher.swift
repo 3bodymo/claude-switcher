@@ -83,7 +83,8 @@ enum Launcher {
         configDir: String?,
         pathEnv: String?,
         workingDirectory: String? = nil,
-        resumePath: String? = nil
+        resumePath: String? = nil,
+        subcommand: String? = nil
     ) throws {
         guard FileManager.default.isExecutableFile(atPath: binary) else {
             throw BesideError.claudeCLIMissing
@@ -92,7 +93,8 @@ enum Launcher {
             binary: binary,
             configDir: configDir,
             workingDirectory: workingDirectory,
-            resumePath: resumePath
+            resumePath: resumePath,
+            subcommand: subcommand
         )
         switch kind {
         case .terminal:

@@ -423,7 +423,7 @@ final class ProfileStore: ObservableObject {
         }
     }
 
-    func openTerminal(_ profile: Profile) {
+    func openTerminal(_ profile: Profile, subcommand: String? = nil) {
         guard let binary = claudeBinary else {
             notice = Notice(text: BesideError.claudeCLIMissing.localizedDescription, isError: true)
             return
@@ -434,12 +434,25 @@ final class ProfileStore: ObservableObject {
                 kind: terminal,
                 binary: binary,
                 configDir: configDir,
-                pathEnv: pathEnv
+                pathEnv: pathEnv,
+                subcommand: subcommand
             )
             notice = nil
         } catch {
             notice = Notice(text: error.localizedDescription, isError: true)
         }
+    }
+
+    /// `claude setup-token` signs in through the browser and prints a long-lived token for headless use.
+    /// The browser decides the account, so the notice names the one to pick. Beside never sees the token.
+    func cloudToken(for profile: Profile) {
+        openTerminal(profile, subcommand: "setup-token")
+        guard notice == nil else { return }
+        let who = auth[profile.name]?.email.map { " as \($0)" } ?? ""
+        notice = Notice(
+            text: "In the browser, sign in\(who) and approve. Terminal then prints a token: set it as CLAUDE_CODE_OAUTH_TOKEN in the cloud. It lasts a year, so keep it secret.",
+            isError: false
+        )
     }
 
     func copyCommand(for profile: Profile) {

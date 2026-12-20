@@ -51,7 +51,8 @@ enum Rules {
         binary: String,
         configDir: String?,
         workingDirectory: String? = nil,
-        resumePath: String? = nil
+        resumePath: String? = nil,
+        subcommand: String? = nil
     ) -> String {
         var parts: [String] = []
         if let workingDirectory, !workingDirectory.isEmpty {
@@ -65,6 +66,9 @@ enum Rules {
         var execPart = "exec \(shellSingleQuote(binary))"
         if let resumePath {
             execPart += " --resume \(shellSingleQuote(resumePath))"
+        }
+        if let subcommand {
+            execPart += " \(subcommand)"
         }
         parts.append(execPart)
         return parts.joined(separator: " && ")
