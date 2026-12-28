@@ -19,8 +19,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot-light.png" width="380" alt="Beside panel in light mode">
-  <img src="docs/screenshot-dark.png" width="380" alt="Beside panel in dark mode">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/continue-dark.png">
+    <img src="docs/continue-light.png" width="100%" alt="A chat hits its limit in the Default account's Claude window. The Beside panel continues it on personal, and the same chat carries on in the personal window.">
+  </picture>
 </p>
 
 ## Install
@@ -69,7 +71,7 @@ Deleting an account in Beside removes its folder, its Desktop data and its short
 ```bash
 ./build.sh                       # universal dist/Beside.app
 tests/run.sh                     # checks against the real sources
-scripts/screenshots.sh           # README screenshots, from made-up accounts
+scripts/screenshots.sh           # README picture, from made-up accounts
 python3 scripts/render_icon.py   # Resources/Icon.png
 ```
 
